@@ -110,6 +110,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     }
 
     $fileUploader = $container->get(FileUploader::class);
+    $fileHandler = $container->get(FileHandler::class);
     $fileUploader->getFileExtensions('Graphics/Design');
 
     // Move attached file, if there is one
@@ -128,6 +129,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
 
     } else {
         $data['headerImage'] = $_POST['headerImage'] ?? '';
+        if (empty($fileHandler->resolveStoredPath($session->get('absolutePath'), $data['headerImage']))) {
+            $data['headerImage'] = '';
+        }
     }
 
     // Get old record for file deletion check
@@ -135,8 +139,6 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     if (!empty($fileMetaData) && !empty($oldRecord['headerImage'])) {
         $fileMetaData['previousFilePath'] = $oldRecord['headerImage'];
     }
-    $fileHandler = $container->get(FileHandler::class);
-
     // Update the record
     $updated = $unitGateway->update($deepLearningUnitID, $data);
     $partialFail = !$updated;
@@ -288,6 +290,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     $cleanupPhotos = $unitPhotoGateway->selectPhotosNotInList($deepLearningUnitID, $photoIDs)->fetchAll();
     foreach ($cleanupPhotos as $photo) {
         $fileHandler->deleteFile('deepLearningUnitPhoto', $photo['deepLearningUnitPhotoID'], 'filePath');
+
+        $photoPath = $fileHandler->resolveStoredPath($session->get('absolutePath'), $photo['filePath'] ?? '');
+        if (!empty($photoPath)) {
+            unlink($photoPath);
+        }
+
         $unitPhotoGateway->delete($photo['deepLearningUnitPhotoID']);
     }
 
