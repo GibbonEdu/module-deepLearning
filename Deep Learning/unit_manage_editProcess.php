@@ -19,9 +19,9 @@ You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-use Gibbon\Services\Format;
 use Gibbon\Data\Validator;
 use Gibbon\FileUploader;
+use Gibbon\Filesystem\FileValidator;
 use Gibbon\Module\DeepLearning\Domain\UnitGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitTagGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitAuthorGateway;
@@ -250,8 +250,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     foreach ($cleanupPhotos as $photo) {
         $unitPhotoGateway->delete($photo['deepLearningUnitPhotoID']);
 
-        $photoPath = $session->get('absolutePath').'/'.$photo['filePath'];
-        if (!empty($photo['filePath']) && file_exists($photoPath)) {
+        $photoPath = FileValidator::resolveStoredPath($session->get('absolutePath'), $photo['filePath'] ?? '');
+        if ($photoPath !== null) {
             unlink($photoPath);
         }
     }
