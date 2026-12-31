@@ -123,3 +123,9 @@ $sql[$count][1] = "
 $sql[$count][0] = '0.2.03';
 $sql[$count][1] = "
 ";
+
+//v0.2.04
+++$count;
+$sql[$count][0] = '0.2.04';
+$sql[$count][1] = "
+";

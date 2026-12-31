@@ -19,9 +19,9 @@ You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-use Gibbon\Services\Format;
 use Gibbon\Data\Validator;
 use Gibbon\FileUploader;
+use Gibbon\Filesystem\FileValidator;
 use Gibbon\Module\DeepLearning\Domain\UnitGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitTagGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitAuthorGateway;
@@ -96,7 +96,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     }
 
     // Validate the database relationships exist
-    if (!$unitGateway->exists($deepLearningUnitID)) {
+    $unit = $unitGateway->getByID($deepLearningUnitID);
+    if (empty($unit)) {
         $URL .= '&return=error2';
         header("Location: {$URL}");
         exit;
@@ -111,28 +112,32 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
 
     $fileUploader = $container->get(FileUploader::class);
     $fileUploader->getFileExtensions('Graphics/Design');
+    $partialFail = false;
 
     // Move attached file, if there is one
     if (!empty($_FILES['headerImageFile']['tmp_name'])) {
         $file = $_FILES['headerImageFile'] ?? null;
 
         // Upload the file, return the /uploads relative path
-        $data['headerImage'] = $fileUploader->uploadAndResizeImage($file, $data['name'], 2048, 90);
+        $data['headerImage'] = $fileUploader->uploadAndResizeImage($file, $data['name'], 2048, 90) ?: '';
 
         if (empty($data['headerImage'])) {
             $partialFail = true;
+            $data['headerImage'] = $unit['headerImage'] ?? '';
         }
 
     } else {
-        $data['headerImage'] = $_POST['headerImage'] ?? '';
+        $data['headerImage'] = !empty($_POST['headerImage']) ? ($unit['headerImage'] ?? '') : '';
     }
 
     // Update the record
-    $updated = $unitGateway->update($deepLearningUnitID, $data);
-    $partialFail = !$updated;
+    $updated = $unitGateway->update($unit['deepLearningUnitID'], $data);
+    if (!$updated) {
+        $partialFail = true;
+    }
     
     // Update the authors
-    $authors = $_POST['authors'] ?? '';
+    $authors = $_POST['authors'] ?? [];
     $authorIDs = [];
     foreach ($authors as $person) {
         $authorData = [
@@ -149,10 +154,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
         $deepLearningUnitAuthorID = $person['deepLearningUnitAuthorID'] ?? '';
 
         if (!empty($deepLearningUnitAuthorID)) {
-            $partialFail &= !$unitAuthorGateway->update($deepLearningUnitAuthorID, $authorData);
+            if (!$unitAuthorGateway->update($deepLearningUnitAuthorID, $authorData)) {
+                $partialFail = true;
+            }
         } else {
             $deepLearningUnitAuthorID = $unitAuthorGateway->insert($authorData);
-            $partialFail &= !$deepLearningUnitAuthorID;
+            if (!$deepLearningUnitAuthorID) {
+                $partialFail = true;
+            }
         }
 
         $authorIDs[] = str_pad($deepLearningUnitAuthorID, 12, '0', STR_PAD_LEFT);
@@ -182,10 +191,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
         $deepLearningUnitBlockID = $_POST["deepLearningUnitBlockID{$index}"] ?? '';
 
         if (!empty($deepLearningUnitBlockID)) {
-            $partialFail &= !$unitBlockGateway->update($deepLearningUnitBlockID, $blockData);
+            if (!$unitBlockGateway->update($deepLearningUnitBlockID, $blockData)) {
+                $partialFail = true;
+            }
         } else {
             $deepLearningUnitBlockID = $unitBlockGateway->insert($blockData);
-            $partialFail &= !$deepLearningUnitBlockID;
+            if (!$deepLearningUnitBlockID) {
+                $partialFail = true;
+            }
         }
 
         $blockIDs[] = str_pad($deepLearningUnitBlockID, 12, '0', STR_PAD_LEFT);
@@ -198,17 +211,28 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     // Update the photos
     $photos = $_POST['photos'] ?? [];
     $photoOrder = $_POST['order'] ?? [];
-    $photoSequence = max($photoOrder) + 1;
+    $photoSequence = !empty($photoOrder) ? max($photoOrder) + 1 : 0;
     $photoIDs = [];
 
     foreach ($photos as $index => $photo) {
 
         $photoData = [
-            'deepLearningUnitID' => $deepLearningUnitID,
-            'filePath'           => $photo['filePath'] ?? '',
+            'deepLearningUnitID' => $unit['deepLearningUnitID'],
+            'filePath'           => '',
             'caption'            => $photo['caption'] ?? '',
             'sequenceNumber'     => array_search($index, $photoOrder) ?? false,
         ];
+
+        $deepLearningUnitPhotoID = $photo['deepLearningUnitPhotoID'] ?? '';
+        if (!empty($deepLearningUnitPhotoID)) {
+            $existingPhoto = $unitPhotoGateway->getByID($deepLearningUnitPhotoID);
+            if (empty($existingPhoto) || $existingPhoto['deepLearningUnitID'] != $unit['deepLearningUnitID']) {
+                $partialFail = true;
+                continue;
+            }
+            $deepLearningUnitPhotoID = $existingPhoto['deepLearningUnitPhotoID'];
+            $photoData['filePath'] = $existingPhoto['filePath'] ?? '';
+        }
 
         if (!empty($_FILES['photos']['tmp_name'][$index]['fileUpload'])) {
             $file = [
@@ -220,7 +244,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
             ];
     
             // Upload the file, return the /uploads relative path
-            $photoData['filePath'] = $fileUploader->uploadAndResizeImage($file, $data['name'], 1024, 80);
+            $uploadedPath = $fileUploader->uploadAndResizeImage($file, $data['name'], 1024, 80);
+            if (empty($uploadedPath)) {
+                $partialFail = true;
+            } else {
+                $photoData['filePath'] = $uploadedPath;
+            }
         }
 
         if (empty($photoData['filePath'])) {
@@ -233,25 +262,27 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
             $photoSequence++;
         }
 
-        $deepLearningUnitPhotoID = $photo['deepLearningUnitPhotoID'] ?? '';
-
         if (!empty($deepLearningUnitPhotoID)) {
-            $partialFail &= !$unitPhotoGateway->update($deepLearningUnitPhotoID, $photoData);
+            if (!$unitPhotoGateway->update($deepLearningUnitPhotoID, $photoData)) {
+                $partialFail = true;
+            }
         } else {
             $deepLearningUnitPhotoID = $unitPhotoGateway->insert($photoData);
-            $partialFail &= !$deepLearningUnitPhotoID;
+            if (!$deepLearningUnitPhotoID) {
+                $partialFail = true;
+            }
         }
 
         $photoIDs[] = str_pad($deepLearningUnitPhotoID, 12, '0', STR_PAD_LEFT);
     }
 
     // Remove photos that have been deleted from the filesystem
-    $cleanupPhotos = $unitPhotoGateway->selectPhotosNotInList($deepLearningUnitID, $photoIDs)->fetchAll();
+    $cleanupPhotos = $unitPhotoGateway->selectPhotosNotInList($unit['deepLearningUnitID'], $photoIDs)->fetchAll();
     foreach ($cleanupPhotos as $photo) {
         $unitPhotoGateway->delete($photo['deepLearningUnitPhotoID']);
 
-        $photoPath = $session->get('absolutePath').'/'.$photo['filePath'];
-        if (!empty($photo['filePath']) && file_exists($photoPath)) {
+        $photoPath = FileValidator::resolveStoredPath($session->get('absolutePath'), $photo['filePath'] ?? '');
+        if ($photoPath !== null) {
             unlink($photoPath);
         }
     }

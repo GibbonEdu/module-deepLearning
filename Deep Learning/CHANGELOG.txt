@@ -1,5 +1,10 @@
 CHANGELOG
 =========
+v0.2.04
+-------
+Fixed stored upload path checks before deleting unit photos
+Kept stored unit and event image paths when saving
+
 v0.2.03
 -------
 Improved the function call to be consistent

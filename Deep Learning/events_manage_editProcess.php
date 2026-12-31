@@ -49,7 +49,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
         'name'                  => $_POST['name'] ?? '',
         'nameShort'             => $_POST['nameShort'] ?? '',
         'description'           => $_POST['description'] ?? '',
-        'backgroundImage'       => $_POST['backgroundImage'] ?? '',
+        'backgroundImage'       => '',
         'active'                => $_POST['active'] ?? '',
         'gibbonYearGroupIDList' => !empty($_POST['gibbonYearGroupIDList'])? implode(',', $_POST['gibbonYearGroupIDList']) : '',
         'viewableDate'          => !empty($_POST['viewableDate'])
@@ -74,7 +74,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
     }
 
     // Validate the database relationships exist
-    if (!$eventGateway->exists($deepLearningEventID)) {
+    $event = $eventGateway->getByID($deepLearningEventID);
+    if (empty($event)) {
         $URL .= '&return=error2';
         header("Location: {$URL}");
         exit;
@@ -95,14 +96,15 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
         $file = $_FILES['backgroundImageFile'] ?? null;
 
         // Upload the file, return the /uploads relative path
-        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']);
+        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']) ?: '';
 
         if (empty($data['backgroundImage'])) {
             $partialFail = true;
+            $data['backgroundImage'] = $event['backgroundImage'] ?? '';
         }
 
     } else {
-        $data['backgroundImage'] = $_POST['backgroundImage'] ?? '';
+        $data['backgroundImage'] = !empty($_POST['backgroundImage']) ? ($event['backgroundImage'] ?? '') : '';
     }
 
     // Update the record
@@ -122,10 +124,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
         $deepLearningEventDateID = $i['deepLearningEventDateID'] ?? '';
 
         if (!empty($deepLearningEventDateID)) {
-            $partialFail &= !$dateGateway->update($deepLearningEventDateID, $data);
+            if (!$dateGateway->update($deepLearningEventDateID, $data)) {
+                $partialFail = true;
+            }
         } else {
             $deepLearningEventDateID = $dateGateway->insert($data);
-            $partialFail &= !$deepLearningEventDateID;
+            if (!$deepLearningEventDateID) {
+                $partialFail = true;
+            }
         }
 
         $dateIDs[] = str_pad($deepLearningEventDateID, 12, '0', STR_PAD_LEFT);
