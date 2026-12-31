@@ -46,7 +46,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
         'name'                  => $_POST['name'] ?? '',
         'nameShort'             => $_POST['nameShort'] ?? '',
         'description'           => $_POST['description'] ?? '',
-        'backgroundImage'       => $_POST['backgroundImage'] ?? '',
+        'backgroundImage'       => '',
         'active'                => $_POST['active'] ?? 'N',
         'gibbonYearGroupIDList' => !empty($_POST['gibbonYearGroupIDList'])? implode(',', $_POST['gibbonYearGroupIDList']) : '',
         'viewableDate'          => !empty($_POST['viewableDate'])
@@ -85,7 +85,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/events_manag
         $file = $_FILES['backgroundImageFile'] ?? null;
 
         // Upload the file, return the /uploads relative path
-        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']);
+        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']) ?: '';
 
         if (empty($data['backgroundImage'])) {
             $partialFail = true;
