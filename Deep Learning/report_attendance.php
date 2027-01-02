@@ -48,6 +48,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/report_atten
     $params = [
         'deepLearningEventID' => $_REQUEST['deepLearningEventID'] ?? $activeEvent ?? '',
     ];
+    if (!is_scalar($params['deepLearningEventID'])) {
+        $params['deepLearningEventID'] = $activeEvent ?? '';
+    }
 
     if (empty($events)) {
         $page->addMessage(__m('There are no active Deep Learning events.'));

@@ -1,5 +1,10 @@
 CHANGELOG
 =========
+v0.2.05
+-------
+Recorded uploaded files with the current file tracking
+Kept event filters as a single value on manage and report pages
+
 v0.2.04
 -------
 Fixed stored upload path checks before deleting unit photos

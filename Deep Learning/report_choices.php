@@ -43,6 +43,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/report_choic
         'search' => $_REQUEST['search'] ?? '',
         'deepLearningEventID' => $_REQUEST['deepLearningEventID'] ?? $activeEvent ?? '',
     ];
+    if (!is_scalar($params['deepLearningEventID'])) {
+        $params['deepLearningEventID'] = $activeEvent ?? '';
+    }
 
     // CRITERIA
     $criteria = $choiceGateway->newQueryCriteria(true)

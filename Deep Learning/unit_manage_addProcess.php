@@ -21,6 +21,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 use Gibbon\Services\Format;
 use Gibbon\Data\Validator;
+use Gibbon\Contracts\Filesystem\FileHandler;
 use Gibbon\Module\DeepLearning\Domain\UnitGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitTagGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitAuthorGateway;
@@ -78,6 +79,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     }
 
     // Move attached file, if there is one
+    $fileMetaData = null;
     if (!empty($_FILES['headerImageFile']['tmp_name'])) {
         $fileUploader = new Gibbon\FileUploader($pdo, $session);
         $fileUploader->getFileExtensions('Graphics/Design');
@@ -89,6 +91,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
 
         if (empty($data['headerImage'])) {
             $partialFail = true;
+        } else {
+            $fileMetaData = $fileUploader->getFileMetaData($data['headerImage']);
         }
     }
 
@@ -112,6 +116,15 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
         $URL .= '&return=error2';
         header("Location: {$URL}");
         exit;
+    }
+
+    // Record file tracking (only if file uploaded)
+    if (!empty($fileMetaData) && !empty($deepLearningUnitID)) {
+        $gibbonFileID = $container->get(FileHandler::class)->recordFileUpload($fileMetaData, 'deepLearningUnit', $deepLearningUnitID, 'headerImage');
+
+        if (empty($gibbonFileID)) {
+            $partialFail = true;
+        }
     }
 
     // Create the author
