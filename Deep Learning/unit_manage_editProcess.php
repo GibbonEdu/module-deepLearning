@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Data\Validator;
 use Gibbon\FileUploader;
 use Gibbon\Filesystem\FileValidator;
+use Gibbon\Contracts\Filesystem\FileHandler;
 use Gibbon\Module\DeepLearning\Domain\UnitGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitTagGateway;
 use Gibbon\Module\DeepLearning\Domain\UnitAuthorGateway;
@@ -113,6 +114,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     $fileUploader = $container->get(FileUploader::class);
     $fileUploader->getFileExtensions('Graphics/Design');
     $partialFail = false;
+    $fileMetaData = null;
 
     // Move attached file, if there is one
     if (!empty($_FILES['headerImageFile']['tmp_name'])) {
@@ -124,6 +126,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
         if (empty($data['headerImage'])) {
             $partialFail = true;
             $data['headerImage'] = $unit['headerImage'] ?? '';
+        } else {
+            $fileMetaData = $fileUploader->getFileMetaData($data['headerImage']);
         }
 
     } else {
@@ -132,6 +136,15 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
 
     // Update the record
     $updated = $unitGateway->update($unit['deepLearningUnitID'], $data);
+
+    // Record file tracking (only if new file uploaded)
+    if (!empty($fileMetaData) && !empty($unit['deepLearningUnitID'])) {
+        $gibbonFileID = $container->get(FileHandler::class)->recordFileUpload($fileMetaData, 'deepLearningUnit', $unit['deepLearningUnitID'], 'headerImage');
+
+        if (empty($gibbonFileID)) {
+            $partialFail = true;
+        }
+    }
     if (!$updated) {
         $partialFail = true;
     }
@@ -215,6 +228,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
     $photoIDs = [];
 
     foreach ($photos as $index => $photo) {
+        $photoMetaData = null;
 
         $photoData = [
             'deepLearningUnitID' => $unit['deepLearningUnitID'],
@@ -249,6 +263,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
                 $partialFail = true;
             } else {
                 $photoData['filePath'] = $uploadedPath;
+                $photoMetaData = $fileUploader->getFileMetaData($uploadedPath);
             }
         }
 
@@ -269,6 +284,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/unit_manage_
         } else {
             $deepLearningUnitPhotoID = $unitPhotoGateway->insert($photoData);
             if (!$deepLearningUnitPhotoID) {
+                $partialFail = true;
+            }
+        }
+
+        if (!empty($photoMetaData) && !empty($deepLearningUnitPhotoID)) {
+            $gibbonFileID = $container->get(FileHandler::class)->recordFileUpload($photoMetaData, 'deepLearningUnitPhoto', $deepLearningUnitPhotoID, 'filePath');
+
+            if (empty($gibbonFileID)) {
                 $partialFail = true;
             }
         }

@@ -52,6 +52,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/experience_m
         'deepLearningEventID' => $_REQUEST['deepLearningEventID'] ?? null,
         'search'             => $_REQUEST['search'] ?? ''
     ];
+    if (!is_scalar($params['deepLearningEventID'] ?? '')) {
+        $params['deepLearningEventID'] = null;
+    }
 
     $events = $eventGateway->selectEventsBySchoolYear($params['gibbonSchoolYearID'])->fetchKeyPair();
     $activeEvent = $eventGateway->getNextActiveEvent($params['gibbonSchoolYearID']);

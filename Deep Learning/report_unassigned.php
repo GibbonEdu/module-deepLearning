@@ -49,6 +49,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Deep Learning/report_unass
         'deepLearningEventID' => $_REQUEST['deepLearningEventID'] ?? $activeEvent ?? '',
         'search'             => $_REQUEST['search'] ?? ''
     ];
+    if (!is_scalar($params['deepLearningEventID'])) {
+        $params['deepLearningEventID'] = $activeEvent ?? '';
+    }
 
 
     if (empty($events)) {
